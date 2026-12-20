@@ -11,7 +11,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from .data import ASSETS, Asset
+from .data import ASSETS, Asset, content_hash
 
 
 def _relevance(asset: Asset, task: str) -> int:
@@ -19,13 +19,43 @@ def _relevance(asset: Asset, task: str) -> int:
     return len(words.intersection(asset.tags))
 
 
-def evaluate(task: str, budget_xlm: Decimal, commercial_use: bool) -> dict:
-    """Return decisions for every asset plus the chosen one (or None)."""
+HASH_MISMATCH_REASON = (
+    "File hash mismatch: delivered file does not match the licence, "
+    "refusing to license"
+)
+
+
+def verify_asset_hash(asset: Asset) -> bool:
+    """True only if the delivered content matches the promised hash."""
+    return bool(asset.content) and content_hash(asset.content) == asset.file_hash
+
+
+def evaluate(
+    task: str,
+    budget_xlm: Decimal,
+    commercial_use: bool,
+    excluded: dict[str, str] | None = None,
+) -> dict:
+    """Return decisions for every asset plus the chosen one (or None).
+
+    `excluded` maps asset_id -> rejection reason for assets already ruled
+    out this run (e.g. file-hash mismatch), so the agent can fall through
+    to the next candidate instead of licensing a tampered file.
+    """
+    excluded = excluded or {}
     decisions: list[dict] = []
     candidates: list[Asset] = []
 
     for asset in ASSETS:
-        if commercial_use and not asset.commercial_use_allowed:
+        if asset.id in excluded:
+            decisions.append(
+                {
+                    "asset_id": asset.id,
+                    "action": "rejected",
+                    "reason": excluded[asset.id],
+                }
+            )
+        elif commercial_use and not asset.commercial_use_allowed:
             decisions.append(
                 {
                     "asset_id": asset.id,

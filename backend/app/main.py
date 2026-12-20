@@ -1,13 +1,14 @@
-"""Rights402 backend — Day 1 skeleton.
+"""Rights402 backend.
 
-Serves the frozen API contract (see Rights402-api-contract.md) with seed
-data and real policy checks, but no payment yet. The Stellar/x402 payment
-step replaces MOCK_TX_HASH behind the same response shapes.
+Serves the frozen API contract (docs/api-contract.md). A licensed agent
+run verifies the delivered file hash, pays the creator on Stellar
+testnet through x402, persists the receipt in SQLite, and returns the
+real transaction hash. Mock-payment mode (RIGHTS402_MOCK_PAYMENT=1) is
+for fast tests/demo rehearsal and labels its hashes `mock_tx_...`.
 """
 
 from __future__ import annotations
 
-import os
 from decimal import Decimal
 
 from fastapi import FastAPI, Request
@@ -17,24 +18,20 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import config
 from .data import ASSETS
-from .policy import build_receipt, evaluate
+from .db import get_store
+from .payments import PaymentError, PaymentNotConfigured, pay_for_licence
+from .policy import HASH_MISMATCH_REASON, build_receipt, evaluate, verify_asset_hash
 
-MOCK_TX_HASH = "mock_tx_hash_replace_with_testnet_payment"
+app = FastAPI(title="Rights402 backend", version="0.2.0")
 
-app = FastAPI(title="Rights402 backend", version="0.1.0")
-
-# Laravel Blade frontend runs locally on port 8001 during development.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:8001", "http://localhost:8001"],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
-
-# In-memory receipt store for the mock. Replaced by SQLite in the real API.
-_receipts: dict[str, dict] = {}
-_receipt_counter = 0
 
 
 class AgentRunRequest(BaseModel):
@@ -50,16 +47,12 @@ def _error(status_code: int, code: str, message: str) -> JSONResponse:
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error_handler(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     return _error(422, "invalid_request", "Request body does not match the API contract")
 
 
 @app.exception_handler(StarletteHTTPException)
-async def http_error_handler(
-    request: Request, exc: StarletteHTTPException
-) -> JSONResponse:
+async def http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     if exc.status_code == 404:
         return _error(404, "not_found", "No such route")
     return _error(exc.status_code, "http_error", str(exc.detail))
@@ -69,8 +62,8 @@ async def http_error_handler(
 def health() -> dict:
     return {
         "status": "ok",
-        "network": os.environ.get("STELLAR_NETWORK", "stellar-testnet"),
-        "asset": os.environ.get("PAYMENT_ASSET", "XLM"),
+        "network": config.get("STELLAR_NETWORK", "stellar-testnet"),
+        "asset": config.get("PAYMENT_ASSET", "XLM"),
     }
 
 
@@ -80,26 +73,42 @@ def list_assets() -> dict:
 
 
 @app.post("/api/v1/agent/run")
-def agent_run(payload: AgentRunRequest) -> dict:
-    global _receipt_counter
-    result = evaluate(payload.task, payload.budget_xlm, payload.commercial_use)
-    chosen = result["chosen"]
+def agent_run(payload: AgentRunRequest):
+    # Policy + hash verification: if the best asset's delivered file does
+    # not match its promised hash, exclude it and fall through to the
+    # next candidate. The agent never licenses a tampered file.
+    excluded: dict[str, str] = {}
+    while True:
+        result = evaluate(payload.task, payload.budget_xlm, payload.commercial_use, excluded)
+        chosen = result["chosen"]
+        if chosen is None or verify_asset_hash(chosen):
+            break
+        excluded[chosen.id] = HASH_MISMATCH_REASON
 
     if chosen is None:
-        return {
-            "status": "refused",
-            "reason": "No asset fits the budget and licence rules",
-            "decisions": result["decisions"],
-        }
+        reason = (
+            "Delivered file hash did not match the licence; refusing to license"
+            if excluded
+            else "No asset fits the budget and licence rules"
+        )
+        return {"status": "refused", "reason": reason, "decisions": result["decisions"]}
 
-    _receipt_counter += 1
+    store = get_store()
+    receipt_id = store.next_receipt_id()
+    try:
+        tx_hash = pay_for_licence(chosen, receipt_id)
+    except PaymentNotConfigured as exc:
+        return _error(503, "payment_not_configured", str(exc))
+    except PaymentError as exc:
+        return _error(502, "payment_failed", f"Stellar testnet payment failed: {exc}")
+
     receipt = build_receipt(
-        receipt_id=f"receipt_{_receipt_counter:03d}",
+        receipt_id=receipt_id,
         asset=chosen,
         commercial_use=payload.commercial_use,
-        stellar_tx_hash=MOCK_TX_HASH,
+        stellar_tx_hash=tx_hash,
     )
-    _receipts[receipt["id"]] = receipt
+    store.save(receipt)
 
     remaining = payload.budget_xlm - chosen.price_xlm
     return {
@@ -115,7 +124,7 @@ def agent_run(payload: AgentRunRequest) -> dict:
 
 @app.get("/api/v1/receipts/{receipt_id}")
 def get_receipt(receipt_id: str):
-    receipt = _receipts.get(receipt_id)
+    receipt = get_store().get(receipt_id)
     if receipt is None:
         return _error(404, "receipt_not_found", "No receipt with that ID")
     return receipt

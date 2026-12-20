@@ -129,3 +129,98 @@ def test_invalid_request_uses_shared_error_shape():
     assert response.status_code == 422
     body = response.json()
     assert set(body.keys()) == {"error", "message"}
+
+
+def test_mock_mode_run_labels_tx_hash():
+    body = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Lagos skyline post", "budget_xlm": "2.00", "commercial_use": True},
+    ).json()
+    assert body["status"] == "licensed"
+    # Mock hashes are clearly labelled, never mistaken for real tx hashes.
+    assert body["receipt"]["stellar_tx_hash"] == f"mock_tx_{body['receipt']['id']}"
+
+
+def test_receipt_persists_in_sqlite():
+    from app.db import ReceiptStore, get_store
+
+    body = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Afrobeats stage post", "budget_xlm": "2.00", "commercial_use": True},
+    ).json()
+    receipt_id = body["receipt"]["id"]
+    # A brand-new store instance on the same DB file sees the receipt:
+    # it is persisted in SQLite, not held in process memory.
+    fresh = ReceiptStore(get_store().path)
+    assert fresh.get(receipt_id) == body["receipt"]
+
+
+def test_hash_mismatch_falls_through_to_next_asset(monkeypatch):
+    from dataclasses import replace
+
+    from app import policy
+
+    tampered = [
+        replace(a, content=b"tampered bytes") if a.id == "asset_004" else a
+        for a in policy.ASSETS
+    ]
+    monkeypatch.setattr(policy, "ASSETS", tampered)
+    body = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Make a post about young Nigerians building in Web3",
+            "budget_xlm": "2.00",
+            "commercial_use": True,
+        },
+    ).json()
+    assert body["status"] == "licensed"
+    assert body["chosen_asset_id"] != "asset_004"
+    decisions = {d["asset_id"]: d for d in body["decisions"]}
+    assert decisions["asset_004"]["action"] == "rejected"
+    assert "hash mismatch" in decisions["asset_004"]["reason"].lower()
+
+
+def test_hash_mismatch_refuses_when_no_valid_asset(monkeypatch):
+    from dataclasses import replace
+
+    from app import policy
+
+    only_tampered = [replace(policy.ASSETS[0], content=b"tampered bytes")]
+    monkeypatch.setattr(policy, "ASSETS", only_tampered)
+    body = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Lagos skyline post", "budget_xlm": "2.00", "commercial_use": True},
+    ).json()
+    assert body["status"] == "refused"
+    assert "hash" in body["reason"].lower()
+    assert "receipt" not in body
+
+
+def test_verify_asset_hash_unit():
+    from dataclasses import replace
+
+    from app.data import ASSETS
+    from app.policy import verify_asset_hash
+
+    assert verify_asset_hash(ASSETS[0])
+    assert not verify_asset_hash(replace(ASSETS[0], content=b"other"))
+    assert not verify_asset_hash(replace(ASSETS[0], content=b""))
+
+
+def test_payment_failure_returns_error_and_saves_no_receipt(monkeypatch):
+    from app import main
+    from app.db import get_store
+    from app.payments import PaymentError
+
+    def boom(asset, receipt_id):
+        raise PaymentError("settlement timed out")
+
+    monkeypatch.setattr(main, "pay_for_licence", boom)
+    before = get_store().next_receipt_id()
+    response = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Lagos skyline post", "budget_xlm": "2.00", "commercial_use": True},
+    )
+    assert response.status_code == 502
+    assert response.json()["error"] == "payment_failed"
+    assert get_store().get(before) is None

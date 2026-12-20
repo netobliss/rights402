@@ -12,8 +12,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 
+def content_hash(content: bytes) -> str:
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
 def _hash(seed: str) -> str:
-    return "sha256:" + hashlib.sha256(seed.encode("utf-8")).hexdigest()
+    return content_hash(seed.encode("utf-8"))
 
 
 @dataclass(frozen=True)
@@ -28,8 +32,14 @@ class Asset:
     licence_days: int
     preview_url: str
     file_hash: str
-    # Internal only: used by the agent to rank relevance. Never serialised,
-    # so the API response stays exactly in the contract shape.
+    # Internal only, never serialised (contract shape must not change):
+    # - content: the delivered file bytes for seed assets; its sha256 must
+    #   match file_hash or the agent refuses to license (hash check).
+    # - creator_address: payout address; None falls back to the demo
+    #   CREATOR_PUBLIC_KEY in .env until real catalog data lands (T-12).
+    # - tags: relevance ranking.
+    content: bytes = field(default=b"", repr=False)
+    creator_address: str | None = None
     tags: tuple[str, ...] = field(default=())
 
     def to_contract(self) -> dict:
@@ -58,7 +68,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=30,
         preview_url="/previews/asset_001.jpg",
-        file_hash=_hash("rights402-seed-asset_001"),
+        content=b"rights402-seed-asset_001 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_001 delivered file bytes"),
         tags=("lagos", "skyline", "city", "nigeria", "web3", "fintech"),
     ),
     Asset(
@@ -73,7 +84,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=14,
         preview_url="/previews/asset_002.jpg",
-        file_hash=_hash("rights402-seed-asset_002"),
+        content=b"rights402-seed-asset_002 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_002 delivered file bytes"),
         tags=("sketch", "drawing", "art", "nigeria", "web3"),
     ),
     Asset(
@@ -88,7 +100,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=90,
         preview_url="/previews/asset_003.jpg",
-        file_hash=_hash("rights402-seed-asset_003"),
+        content=b"rights402-seed-asset_003 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_003 delivered file bytes"),
         tags=("lagos", "aerial", "bridge", "city", "premium"),
     ),
     Asset(
@@ -101,7 +114,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=30,
         preview_url="/previews/asset_004.jpg",
-        file_hash=_hash("rights402-seed-asset_004"),
+        content=b"rights402-seed-asset_004 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_004 delivered file bytes"),
         tags=("hackathon", "builders", "web3", "nigeria", "young", "tech"),
     ),
     Asset(
@@ -114,7 +128,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=60,
         preview_url="/previews/asset_005.jpg",
-        file_hash=_hash("rights402-seed-asset_005"),
+        content=b"rights402-seed-asset_005 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_005 delivered file bytes"),
         tags=("market", "lagos", "editorial", "culture", "nigeria"),
     ),
     Asset(
@@ -127,7 +142,8 @@ ASSETS: list[Asset] = [
         attribution_required=False,
         licence_days=30,
         preview_url="/previews/asset_006.jpg",
-        file_hash=_hash("rights402-seed-asset_006"),
+        content=b"rights402-seed-asset_006 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_006 delivered file bytes"),
         tags=("music", "afrobeats", "concert", "stage", "night"),
     ),
     Asset(
@@ -140,7 +156,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=180,
         preview_url="/previews/asset_007.txt",
-        file_hash=_hash("rights402-seed-asset_007"),
+        content=b"rights402-seed-asset_007 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_007 delivered file bytes"),
         tags=("stablecoin", "crypto", "explainer", "web3", "fintech", "script"),
     ),
     Asset(
@@ -153,7 +170,8 @@ ASSETS: list[Asset] = [
         attribution_required=True,
         licence_days=45,
         preview_url="/previews/asset_008.mp4",
-        file_hash=_hash("rights402-seed-asset_008"),
+        content=b"rights402-seed-asset_008 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_008 delivered file bytes"),
         tags=("drone", "niger", "delta", "energy", "aerial", "video"),
     ),
 ]
