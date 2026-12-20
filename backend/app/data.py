@@ -32,6 +32,10 @@ class Asset:
     licence_days: int
     preview_url: str
     file_hash: str
+    # Sampling/remix permission is separate from commercial use: a creator
+    # may allow a track in a monetised video but not allow it to be sampled
+    # into a new song. Default False keeps existing assets non-derivative.
+    derivative_use_allowed: bool = False
     # Internal only, never serialised (contract shape must not change):
     # - content: the delivered file bytes for seed assets; its sha256 must
     #   match file_hash or the agent refuses to license (hash check).
@@ -50,6 +54,7 @@ class Asset:
             "category": self.category,
             "price_xlm": f"{self.price_xlm:.2f}",
             "commercial_use_allowed": self.commercial_use_allowed,
+            "derivative_use_allowed": self.derivative_use_allowed,
             "attribution_required": self.attribution_required,
             "licence_days": self.licence_days,
             "preview_url": self.preview_url,
@@ -173,6 +178,38 @@ ASSETS: list[Asset] = [
         content=b"rights402-seed-asset_008 delivered file bytes",
         file_hash=_hash("rights402-seed-asset_008 delivered file bytes"),
         tags=("drone", "niger", "delta", "energy", "aerial", "video"),
+    ),
+    Asset(
+        id="asset_009",
+        title="Afrobeat guitar loop, listen/use only",
+        creator_name="Sola Strings",
+        category="music",
+        price_xlm=Decimal("0.25"),
+        commercial_use_allowed=True,
+        # Cheap and commercial, but sampling is not licensed. A creator's
+        # agent must reject it when derivative use is required.
+        derivative_use_allowed=False,
+        attribution_required=True,
+        licence_days=90,
+        preview_url="/previews/asset_009.mp3",
+        content=b"rights402-seed-asset_009 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_009 delivered file bytes"),
+        tags=("afrobeat", "afrobeats", "loop", "sample", "song", "music", "guitar"),
+    ),
+    Asset(
+        id="asset_010",
+        title="Afrobeat drum-and-bass loop, sampling allowed",
+        creator_name="Nia Grooves",
+        category="music",
+        price_xlm=Decimal("1.50"),
+        commercial_use_allowed=True,
+        derivative_use_allowed=True,
+        attribution_required=True,
+        licence_days=365,
+        preview_url="/previews/asset_010.mp3",
+        content=b"rights402-seed-asset_010 delivered file bytes",
+        file_hash=_hash("rights402-seed-asset_010 delivered file bytes"),
+        tags=("afrobeat", "afrobeats", "loop", "sample", "song", "music", "drums", "bass"),
     ),
 ]
 

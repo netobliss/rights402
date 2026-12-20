@@ -13,6 +13,7 @@ ASSET_FIELDS = {
     "category",
     "price_xlm",
     "commercial_use_allowed",
+    "derivative_use_allowed",
     "attribution_required",
     "licence_days",
     "preview_url",
@@ -53,6 +54,11 @@ def test_assets_shape_and_seed_cases():
     # Demo seed cases must exist: one personal-use-only, one pricey asset.
     assert any(not a["commercial_use_allowed"] for a in assets)
     assert any(float(a["price_xlm"]) >= 5.0 for a in assets)
+    # Creator-sampling seed cases: one music loop that cannot be sampled,
+    # and one that explicitly allows derivative use.
+    music = [a for a in assets if a["category"] == "music"]
+    assert any(not a["derivative_use_allowed"] for a in music)
+    assert any(a["derivative_use_allowed"] for a in music)
 
 
 def test_agent_run_licensed_rejects_personal_and_over_budget():
@@ -224,3 +230,26 @@ def test_payment_failure_returns_error_and_saves_no_receipt(monkeypatch):
     assert response.status_code == 502
     assert response.json()["error"] == "payment_failed"
     assert get_store().get(before) is None
+
+
+def test_agent_run_creator_sampling_requires_derivative_licence():
+    response = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Find an Afrobeat loop I can sample in a monetised song",
+            "budget_xlm": "2.00",
+            "commercial_use": True,
+            "derivative_use": True,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "licensed"
+    # asset_009 is cheaper and commercial, but sampling is not licensed.
+    # asset_010 explicitly allows derivative use, so the agent pays for it.
+    assert body["chosen_asset_id"] == "asset_010"
+    decisions = {d["asset_id"]: d for d in body["decisions"]}
+    assert decisions["asset_009"]["action"] == "rejected"
+    assert decisions["asset_009"]["reason"] == "Sampling/derivative use not allowed"
+    assert "sampling/derivative use allowed" in decisions["asset_010"]["reason"]
+    assert body["receipt"]["permitted_use"] == "commercial + derivative (sampling/remix)"

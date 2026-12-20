@@ -35,6 +35,7 @@ def evaluate(
     budget_xlm: Decimal,
     commercial_use: bool,
     excluded: dict[str, str] | None = None,
+    derivative_use: bool = False,
 ) -> dict:
     """Return decisions for every asset plus the chosen one (or None).
 
@@ -63,6 +64,14 @@ def evaluate(
                     "reason": "Commercial use not allowed",
                 }
             )
+        elif derivative_use and not asset.derivative_use_allowed:
+            decisions.append(
+                {
+                    "asset_id": asset.id,
+                    "action": "rejected",
+                    "reason": "Sampling/derivative use not allowed",
+                }
+            )
         elif asset.price_xlm > budget_xlm:
             decisions.append(
                 {
@@ -87,6 +96,8 @@ def evaluate(
             reason = "Within budget"
             if commercial_use:
                 reason += ", commercial use allowed"
+            if derivative_use:
+                reason += ", sampling/derivative use allowed"
             if asset.attribution_required:
                 reason += ", attribution included"
             decisions.append(
@@ -113,15 +124,19 @@ def build_receipt(
     commercial_use: bool,
     stellar_tx_hash: str,
     now: datetime | None = None,
+    derivative_use: bool = False,
 ) -> dict:
     issued = now or datetime.now(timezone.utc)
     expires = issued + timedelta(days=asset.licence_days)
+    permitted_use = "commercial" if commercial_use else "personal"
+    if derivative_use:
+        permitted_use += " + derivative (sampling/remix)"
     return {
         "id": receipt_id,
         "asset_id": asset.id,
         "creator_name": asset.creator_name,
         "price_xlm": f"{asset.price_xlm:.2f}",
-        "permitted_use": "commercial" if commercial_use else "personal",
+        "permitted_use": permitted_use,
         "issued_at": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "expires_at": expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "file_hash": asset.file_hash,

@@ -8,10 +8,12 @@ only through the frozen API contract (`GET /health`, `GET /api/v1/assets`,
 
 ## Status
 
-- Seed catalog of 8 assets in exact contract shapes (real catalog data is
+- Seed catalog of 10 assets in exact contract shapes (real catalog data is
   task T-12; creators currently share the demo payout account).
-- Real agent policy checks: budget, commercial-use licence, relevance
-  ranking, refusal with reasons when nothing fits.
+- Real agent policy checks: budget, commercial-use licence,
+  sampling/derivative-use licence, relevance ranking, refusal with reasons
+  when nothing fits. Creators can therefore use an agent to source a music
+  loop they are actually allowed to sample, not just one they may play.
 - **File-hash verification:** the delivered content's sha256 must match the
   asset's promised `file_hash`, or the agent excludes that asset and falls
   through to the next candidate — it never licenses a tampered file.

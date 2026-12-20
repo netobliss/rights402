@@ -38,6 +38,9 @@ class AgentRunRequest(BaseModel):
     task: str = Field(min_length=1)
     budget_xlm: Decimal = Field(gt=0)
     commercial_use: bool
+    # Optional and defaults to False so existing frontend requests that do
+    # not send this field keep working unchanged.
+    derivative_use: bool = False
 
 
 def _error(status_code: int, code: str, message: str) -> JSONResponse:
@@ -79,7 +82,13 @@ def agent_run(payload: AgentRunRequest):
     # next candidate. The agent never licenses a tampered file.
     excluded: dict[str, str] = {}
     while True:
-        result = evaluate(payload.task, payload.budget_xlm, payload.commercial_use, excluded)
+        result = evaluate(
+            payload.task,
+            payload.budget_xlm,
+            payload.commercial_use,
+            excluded,
+            derivative_use=payload.derivative_use,
+        )
         chosen = result["chosen"]
         if chosen is None or verify_asset_hash(chosen):
             break
@@ -107,6 +116,7 @@ def agent_run(payload: AgentRunRequest):
         asset=chosen,
         commercial_use=payload.commercial_use,
         stellar_tx_hash=tx_hash,
+        derivative_use=payload.derivative_use,
     )
     store.save(receipt)
 

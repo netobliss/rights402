@@ -29,6 +29,7 @@ Response 200:
       "category": "photo",
       "price_xlm": "0.50",
       "commercial_use_allowed": true,
+      "derivative_use_allowed": false,
       "attribution_required": true,
       "licence_days": 30,
       "preview_url": "/previews/asset_001.jpg",
@@ -45,9 +46,12 @@ Request:
 {
   "task": "Make a post about young Nigerians building in Web3",
   "budget_xlm": "2.00",
-  "commercial_use": true
+  "commercial_use": true,
+  "derivative_use": false
 }
 ```
+
+`derivative_use` is optional and defaults to `false`, so existing requests keep working. Set it to `true` when a creator's agent needs sampling/remix permission; the backend then rejects assets whose `derivative_use_allowed` is `false`, even if commercial use is allowed.
 
 Response 200 (licence bought):
 ```json
