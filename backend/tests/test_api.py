@@ -1,0 +1,131 @@
+"""Contract tests: response shapes must match Rights402-api-contract.md."""
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+ASSET_FIELDS = {
+    "id",
+    "title",
+    "creator_name",
+    "category",
+    "price_xlm",
+    "commercial_use_allowed",
+    "attribution_required",
+    "licence_days",
+    "preview_url",
+    "file_hash",
+}
+
+RECEIPT_FIELDS = {
+    "id",
+    "asset_id",
+    "creator_name",
+    "price_xlm",
+    "permitted_use",
+    "issued_at",
+    "expires_at",
+    "file_hash",
+    "stellar_tx_hash",
+    "attribution_text",
+}
+
+
+def test_health_shape():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "network": "stellar-testnet",
+        "asset": "XLM",
+    }
+
+
+def test_assets_shape_and_seed_cases():
+    response = client.get("/api/v1/assets")
+    assert response.status_code == 200
+    assets = response.json()["assets"]
+    assert 6 <= len(assets) <= 10
+    for asset in assets:
+        assert set(asset.keys()) == ASSET_FIELDS
+    # Demo seed cases must exist: one personal-use-only, one pricey asset.
+    assert any(not a["commercial_use_allowed"] for a in assets)
+    assert any(float(a["price_xlm"]) >= 5.0 for a in assets)
+
+
+def test_agent_run_licensed_rejects_personal_and_over_budget():
+    response = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Make a post about young Nigerians building in Web3",
+            "budget_xlm": "2.00",
+            "commercial_use": True,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "licensed"
+    assert set(body["receipt"].keys()) == RECEIPT_FIELDS
+    assert body["receipt"]["permitted_use"] == "commercial"
+    assert float(body["amount_spent_xlm"]) <= 2.0
+    assert (
+        abs(
+            float(body["amount_spent_xlm"])
+            + float(body["budget_remaining_xlm"])
+            - 2.0
+        )
+        < 1e-9
+    )
+
+    decisions = {d["asset_id"]: d for d in body["decisions"]}
+    # asset_002 is personal-use only; asset_003 costs 5.00 XLM.
+    assert decisions["asset_002"]["action"] == "rejected"
+    assert decisions["asset_002"]["reason"] == "Commercial use not allowed"
+    assert decisions["asset_003"]["action"] == "rejected"
+    assert decisions["asset_003"]["reason"] == "Over budget"
+    assert decisions[body["chosen_asset_id"]]["action"] == "chosen"
+    assert body["receipt"]["attribution_text"] in body["draft_text"]
+
+
+def test_agent_run_refused_when_budget_too_small():
+    response = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Make a post about young Nigerians building in Web3",
+            "budget_xlm": "0.05",
+            "commercial_use": True,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "refused"
+    assert body["reason"] == "No asset fits the budget and licence rules"
+    assert all(d["action"] == "rejected" for d in body["decisions"])
+
+
+def test_receipt_round_trip_and_404_shape():
+    run = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Lagos skyline post", "budget_xlm": "2.00", "commercial_use": True},
+    ).json()
+    receipt_id = run["receipt"]["id"]
+
+    fetched = client.get(f"/api/v1/receipts/{receipt_id}")
+    assert fetched.status_code == 200
+    assert fetched.json() == run["receipt"]
+
+    missing = client.get("/api/v1/receipts/receipt_999")
+    assert missing.status_code == 404
+    assert missing.json() == {
+        "error": "receipt_not_found",
+        "message": "No receipt with that ID",
+    }
+
+
+def test_invalid_request_uses_shared_error_shape():
+    response = client.post("/api/v1/agent/run", json={"task": "x"})
+    assert response.status_code == 422
+    body = response.json()
+    assert set(body.keys()) == {"error", "message"}
