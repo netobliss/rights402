@@ -1,13 +1,17 @@
-# Rights402 API contract (draft v1, 19 Dec 2026)
+# Rights402 API contract (frozen v1, 21 Dec 2026)
 
-Purpose: freeze the boundary between the Laravel Blade frontend and the Python/FastAPI backend before either side builds pages or logic, so a mistake in one side never forces a rewrite of the other.
+Status: **final for the Stellar Hacks MVP.** Both sides build against this version. A change after freezing needs agreement in chat first, then the same change on both sides the same day — no silent field renames.
 
-Rules:
-- The frontend only talks to the backend through these endpoints.
-- The frontend wraps all calls in one Laravel service class (for example `Rights402Client`), so if a field changes, only that class changes — not every Blade page.
-- The backend returns exactly these JSON shapes, with mock data first, real logic second.
-- Any change to this contract is agreed in chat first, then made on both sides the same day.
-- Both sides merge to `main` at least once a day; no long-lived personal branches.
+Purpose: freeze the boundary between the Laravel Blade frontend and the Python/FastAPI backend, so a mistake in one side never forces a rewrite of the other.
+
+## Conventions
+
+- Local base URLs: backend `http://127.0.0.1:8000`, Laravel frontend `http://127.0.0.1:8001`. In deployment the frontend reads the backend base URL from its own environment config; no endpoint path changes.
+- Money is always a string in XLM with two decimals (`"2.00"`), never a JSON number, so neither side loses precision.
+- Timestamps are ISO 8601 UTC strings.
+- No authentication in the MVP: no sign-ins, tokens or user accounts on any endpoint.
+- The frontend only talks to the backend through these endpoints, wrapped in one Laravel service class (for example `Rights402Client`), so if a field ever changes, only that class changes — not every Blade page.
+- The backend returns exactly these JSON shapes. Real Stellar testnet payment already runs behind them; the frontend does not change when catalog data changes.
 
 ## GET /health
 
@@ -106,8 +110,27 @@ Response 404:
 { "error": "short_code", "message": "Human-readable explanation" }
 ```
 
+Error codes the frontend must handle:
+
+| HTTP | `error` | Meaning |
+|---|---|---|
+| 404 | `receipt_not_found` | No receipt with that ID |
+| 404 | `not_found` | No such route |
+| 422 | `invalid_request` | Request body does not match this contract |
+| 502 | `payment_failed` | Stellar testnet payment failed; no receipt was saved |
+| 503 | `payment_not_configured` | Backend payment keys are not configured |
+
+A refused agent run is **not** an error: it returns HTTP 200 with `"status": "refused"` and the decision list, so the frontend renders the reasons instead of an error page.
+
+## Frontend checklist (frozen v1)
+
+- Catalog page: `GET /api/v1/assets`; show title, creator, category, `price_xlm`, and badges from `commercial_use_allowed` and `derivative_use_allowed` ("Sampling allowed").
+- Agent form: task, budget, commercial-use toggle, and a "Sampling/remix" checkbox sending `derivative_use`.
+- Result view: decision list with reasons, chosen asset, amount spent, budget remaining, draft text, and the receipt including `stellar_tx_hash` linked to the Stellar testnet explorer.
+- Loading, empty and error states for every call, using the shared error shape above.
+
 ## Integration checkpoints
 
-- Day 1: backend serves mock responses in exactly these shapes; frontend builds pages against the mock.
-- Day 2: frontend and backend run together locally for the first time; fix mismatches while they are small.
-- After that: real payment logic replaces the mock behind the same shapes. The frontend should not need to change.
+- Backend already serves these shapes with real testnet payment and a SQLite receipt ledger; 13 backend tests cover the contract.
+- First joint run: frontend and backend together locally (8001 → 8000); fix mismatches while they are small.
+- Both sides merge small pieces to `main` daily once branches share history.
