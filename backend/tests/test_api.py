@@ -48,7 +48,7 @@ def test_assets_shape_and_seed_cases():
     response = client.get("/api/v1/assets")
     assert response.status_code == 200
     assets = response.json()["assets"]
-    assert 6 <= len(assets) <= 10
+    assert 6 <= len(assets) <= 12
     for asset in assets:
         assert set(asset.keys()) == ASSET_FIELDS
     # Demo seed cases must exist: one personal-use-only, one pricey asset.
@@ -246,10 +246,11 @@ def test_agent_run_creator_sampling_requires_derivative_licence():
     body = response.json()
     assert body["status"] == "licensed"
     # asset_009 is cheaper and commercial, but sampling is not licensed.
-    # asset_010 explicitly allows derivative use, so the agent pays for it.
-    assert body["chosen_asset_id"] == "asset_010"
+    # asset_011 (Lulu's hero loop) allows derivative use and matches the
+    # loop/sample/song task best, so the agent pays for it.
+    assert body["chosen_asset_id"] == "asset_011"
     decisions = {d["asset_id"]: d for d in body["decisions"]}
     assert decisions["asset_009"]["action"] == "rejected"
     assert decisions["asset_009"]["reason"] == "Sampling/derivative use not allowed"
-    assert "sampling/derivative use allowed" in decisions["asset_010"]["reason"]
+    assert "sampling/derivative use allowed" in decisions["asset_011"]["reason"]
     assert body["receipt"]["permitted_use"] == "commercial + derivative (sampling/remix)"

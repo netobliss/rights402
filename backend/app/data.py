@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 
 
 def content_hash(content: bytes) -> str:
@@ -18,6 +19,17 @@ def content_hash(content: bytes) -> str:
 
 def _hash(seed: str) -> str:
     return content_hash(seed.encode("utf-8"))
+
+
+def _file_bytes(name: str) -> bytes:
+    """Delivered bytes for a real catalog file in backend/assets/.
+
+    Class example: a function returning the file's bytes, or b"" if the
+    file is missing — in which case hash verification refuses the asset
+    instead of licensing something we cannot deliver.
+    """
+    path = Path(__file__).resolve().parent.parent / "assets" / name
+    return path.read_bytes() if path.exists() else b""
 
 
 @dataclass(frozen=True)
@@ -209,7 +221,24 @@ ASSETS: list[Asset] = [
         preview_url="/previews/asset_010.mp3",
         content=b"rights402-seed-asset_010 delivered file bytes",
         file_hash=_hash("rights402-seed-asset_010 delivered file bytes"),
-        tags=("afrobeat", "afrobeats", "loop", "sample", "song", "music", "drums", "bass"),
+        tags=("afrobeat", "afrobeats", "music", "drums", "bass"),
+    ),
+    Asset(
+        id="asset_011",
+        title="Monica Money Groove (30s sample loop)",
+        creator_name="Lulu",
+        category="music",
+        price_xlm=Decimal("0.80"),
+        commercial_use_allowed=True,
+        # Hero asset for the sampling demo: Lulu gave permission for the
+        # demo and public repo (21 Dec 2026). Sampling/remix is licensed.
+        derivative_use_allowed=True,
+        attribution_required=True,
+        licence_days=365,
+        preview_url="/previews/asset_011.wav",
+        content=_file_bytes("monica-money-groove-30s-loop.wav"),
+        file_hash="sha256:fe5d9a6b3de226df5faf9b3e0564706c6668a2278bd2ad3dcb5b59e743e83797",
+        tags=("loop", "sample", "song", "music", "groove", "monica"),
     ),
 ]
 
