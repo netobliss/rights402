@@ -240,6 +240,21 @@ ASSETS: list[Asset] = [
         file_hash="sha256:fe5d9a6b3de226df5faf9b3e0564706c6668a2278bd2ad3dcb5b59e743e83797",
         tags=("loop", "sample", "song", "music", "groove", "monica"),
     ),
+    Asset(
+        id="asset_012",
+        title="Lagos shopfront at golden hour (demo asset)",
+        creator_name="Rights402 Demo Studio",
+        category="photo",
+        price_xlm=Decimal("0.70"),
+        commercial_use_allowed=True,
+        derivative_use_allowed=False,
+        attribution_required=True,
+        licence_days=90,
+        preview_url="/previews/asset_012.webp",
+        content=_file_bytes("lagos-shopfront-golden-hour.webp"),
+        file_hash="sha256:6c7c504e5074951f9bebc625ab4b37b7fc5710059bb7a06f87bee47c824e7a7f",
+        tags=("brand", "campaign", "photo", "lagos", "street", "shopfront"),
+    ),
 ]
 
 ASSETS_BY_ID: dict[str, Asset] = {asset.id: asset for asset in ASSETS}
