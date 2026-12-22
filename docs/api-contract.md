@@ -12,6 +12,7 @@ Purpose: freeze the boundary between the Laravel Blade frontend and the Python/F
 - No authentication in the MVP: no sign-ins, tokens or user accounts on any endpoint.
 - The frontend only talks to the backend through these endpoints, wrapped in one Laravel service class (for example `Rights402Client`), so if a field ever changes, only that class changes — not every Blade page.
 - The backend returns exactly these JSON shapes. Real Stellar testnet payment already runs behind them; the frontend does not change when catalog data changes.
+- `preview_url` is backend-relative (`/previews/...`): Blade must prefix the backend base URL before rendering it, or the browser resolves it against the Laravel domain. The two hero assets (asset_011, asset_012) serve real files; seed assets without a real file yet return 404, so the catalog should show a placeholder on preview error.
 
 ## GET /health
 

@@ -254,3 +254,13 @@ def test_agent_run_creator_sampling_requires_derivative_licence():
     assert decisions["asset_009"]["reason"] == "Sampling/derivative use not allowed"
     assert "sampling/derivative use allowed" in decisions["asset_011"]["reason"]
     assert body["receipt"]["permitted_use"] == "commercial + derivative (sampling/remix)"
+
+
+def test_hero_asset_previews_are_served():
+    # preview_url is backend-relative; Blade prefixes the backend base URL,
+    # so the backend itself must return the hero files, not a 404.
+    assets = {a["id"]: a for a in client.get("/api/v1/assets").json()["assets"]}
+    for hero_id in ("asset_011", "asset_012"):
+        response = client.get(assets[hero_id]["preview_url"])
+        assert response.status_code == 200
+        assert len(response.content) > 0

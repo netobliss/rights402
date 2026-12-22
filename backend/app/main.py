@@ -14,7 +14,10 @@ from decimal import Decimal
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -32,6 +35,14 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# Catalog preview_url values are backend-relative ("/previews/..."), so the
+# backend must actually serve those files or Blade renders broken previews.
+# Real catalog files live in backend/assets/; seed assets without a real
+# file yet will 404 here and the frontend should show a placeholder.
+_ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+if _ASSETS_DIR.is_dir():
+    app.mount("/previews", StaticFiles(directory=_ASSETS_DIR), name="previews")
 
 
 class AgentRunRequest(BaseModel):
