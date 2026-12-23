@@ -43,23 +43,23 @@
                         </div>
                     </div>
 
-                    <!-- Licence Preference -->
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold text-dark d-block">Required Licence Type</label>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" role="switch" id="commercialOnly" name="commercial_only" value="1" checked>
-                            <label class="form-check-label small text-secondary" for="commercialOnly">
-                                Require commercial use licence
-                            </label>
-                        </div>
-                    </div>
-                </div>
+                  <!-- Licence Preference -->
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold text-dark d-block">Required Licence Permissions</label>
 
-                <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-light rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">
-                        Run Agent
-                    </button>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="commercialOnly" name="commercial_only" value="1" checked>
+                        <label class="form-check-label small text-secondary" for="commercialOnly">
+                            Require commercial use licence
+                        </label>
+                    </div>
+
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="derivativeUse" name="derivative_use" value="1">
+                        <label class="form-check-label small text-secondary" for="derivativeUse">
+                            Sampling / remix allowed (derivative use)
+                        </label>
+                    </div>
                 </div>
             </form>
         </div>
