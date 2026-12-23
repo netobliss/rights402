@@ -264,3 +264,18 @@ def test_hero_asset_previews_are_served():
         response = client.get(assets[hero_id]["preview_url"])
         assert response.status_code == 200
         assert len(response.content) > 0
+
+
+def test_cors_origins_include_configured_frontend(monkeypatch):
+    from app import main
+
+    monkeypatch.setenv(
+        "RIGHTS402_CORS_ORIGINS",
+        "https://rights402-frontend.up.railway.app, https://example.com",
+    )
+    assert main.cors_origins() == [
+        "http://127.0.0.1:8001",
+        "http://localhost:8001",
+        "https://rights402-frontend.up.railway.app",
+        "https://example.com",
+    ]

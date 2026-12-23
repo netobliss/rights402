@@ -29,9 +29,25 @@ from .policy import HASH_MISMATCH_REASON, build_receipt, evaluate, verify_asset_
 
 app = FastAPI(title="Rights402 backend", version="0.2.0")
 
+
+def cors_origins() -> list[str]:
+    """Browser origins allowed to call the API.
+
+    Local frontend origins are always allowed for development. Deployed
+    frontends are added through RIGHTS402_CORS_ORIGINS as a comma-separated
+    list, so hosting does not require a code change.
+    """
+    extra = [
+        origin.strip()
+        for origin in config.get("RIGHTS402_CORS_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
+    return ["http://127.0.0.1:8001", "http://localhost:8001", *extra]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:8001", "http://localhost:8001"],
+    allow_origins=cors_origins(),
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
