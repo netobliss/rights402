@@ -1,70 +1,88 @@
 /* ============================================
-   Rights402 — Grey Minimalism + Glassmorphism
+   Rights402 — Grey Minimalism + Enhanced Glass
    Bootstrap 5 Override Layer
    ============================================ */
 
 :root {
-    --bs-primary: #4f46e5;           /* Crisp Indigo Accent */
+    --bs-primary: #4f46e5;
     --bs-primary-rgb: 79, 70, 229;
-    --bs-body-bg: #f6f7f9;           /* Soft off-white fintech canvas */
-    --bs-body-color: #111827;        /* High-contrast charcoal text */
-    --bs-border-color: #e5e7eb;      /* Subtle 1px neutral border */
-    --r402-muted: #6b7280;
+    --bs-body-bg: #f1f4f9;
+    --bs-body-color: #111827;
+    --bs-border-color: #e2e8f0;
+    --r402-muted: #64748b;
     --r402-card-bg: #ffffff;
 }
 
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: var(--bs-body-bg);
+    /* Stronger ambient gradients so frosted glass visibly blurs color behind it */
     background-image:
-        radial-gradient(circle at 12% 8%, rgba(79, 70, 229, 0.08) 0%, transparent 40%),
-        radial-gradient(circle at 88% 12%, rgba(59, 130, 246, 0.07) 0%, transparent 38%);
+        radial-gradient(circle at 10% 10%, rgba(79, 70, 229, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.20) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(168, 85, 247, 0.14) 0%, transparent 45%);
     background-attachment: fixed;
     color: var(--bs-body-color);
     min-height: 100vh;
 }
 
-/* Override Bootstrap default primary buttons */
+/* Primary Button */
 .btn-primary {
     background-color: var(--bs-primary);
     border-color: var(--bs-primary);
     font-weight: 500;
-    border-radius: 0.65rem;
-    padding: 0.6rem 1.25rem;
+    border-radius: 0.7rem;
+    padding: 0.65rem 1.35rem;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+    transition: all 0.2s ease;
 }
 
 .btn-primary:hover {
     background-color: #4338ca;
     border-color: #4338ca;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.36);
 }
 
-/* Flat, clean modular cards (Grey-style) */
+/* Modular Cards with Depth & Hover Lift */
 .r402-card {
-    background-color: var(--r402-card-bg);
-    border: 1px solid var(--bs-border-color);
-    border-radius: 1rem;
-    box-shadow: none;
-    transition: border-color 0.2s ease, transform 0.15s ease;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 1.15rem;
+    box-shadow:
+        0 4px 16px rgba(15, 23, 42, 0.05),
+        0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
 }
 
 .r402-card:hover {
-    border-color: #c7d2fe;
+    transform: translateY(-5px);
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(79, 70, 229, 0.35);
+    box-shadow:
+        0 16px 36px rgba(15, 23, 42, 0.10),
+        0 4px 12px rgba(79, 70, 229, 0.08);
 }
 
-/* Glassmorphism layer — use sparingly for hierarchy */
+/* Distinct Frosted Glassmorphism (Navbar, Summary Bar, Modal, Hero Card) */
 .glass-surface {
-    background: rgba(255, 255, 255, 0.68);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 8px 30px rgba(17, 24, 39, 0.04);
+    background: rgba(255, 255, 255, 0.48);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+        0 10px 32px rgba(15, 23, 42, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .glass-navbar {
-    background: rgba(246, 247, 249, 0.72);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(229, 231, 235, 0.8);
+    background: rgba(154, 189, 244, 0.55);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 2px 16px rgba(15, 23, 42, 0.04);
 }
 
 /* Oversized fintech numerals */
@@ -74,13 +92,13 @@ body {
     line-height: 1.1;
 }
 
-/* Monospace chip for Stellar hashes & wallet addresses */
+/* Monospace chip for hashes & wallet addresses */
 .r402-hash {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.82rem;
-    background-color: #f3f4f6;
-    border: 1px solid #e5e7eb;
+    font-size: 0.78rem;
+    background-color: rgba(241, 245, 249, 0.85);
+    border: 1px solid #e2e8f0;
     border-radius: 0.5rem;
-    padding: 0.35rem 0.65rem;
-    color: #374151;
+    padding: 0.25rem 0.6rem;
+    color: #334155;
 }
