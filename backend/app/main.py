@@ -122,11 +122,15 @@ def agent_run(payload: AgentRunRequest):
         excluded[chosen.id] = HASH_MISMATCH_REASON
 
     if chosen is None:
-        reason = (
-            "Delivered file hash did not match the licence; refusing to license"
-            if excluded
-            else "No asset fits the budget and licence rules"
-        )
+        if excluded:
+            reason = (
+                "Delivered file hash did not match the licence; "
+                "refusing to license"
+            )
+        elif all(d["relevance_score"] == 0 for d in result["decisions"]):
+            reason = "No asset matches the task description"
+        else:
+            reason = "No asset fits the budget and licence rules"
         return {"status": "refused", "reason": reason, "decisions": result["decisions"]}
 
     store = get_store()

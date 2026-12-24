@@ -66,9 +66,9 @@ Response 200 (licence bought):
   "amount_spent_xlm": "0.50",
   "budget_remaining_xlm": "1.50",
   "decisions": [
-    { "asset_id": "asset_002", "action": "rejected", "reason": "Commercial use not allowed" },
-    { "asset_id": "asset_003", "action": "rejected", "reason": "Over budget" },
-    { "asset_id": "asset_001", "action": "chosen", "reason": "Within budget, commercial use allowed, attribution included" }
+    { "asset_id": "asset_002", "action": "rejected", "reason": "Commercial use not allowed", "relevance_score": 2 },
+    { "asset_id": "asset_003", "action": "rejected", "reason": "Over budget", "relevance_score": 0 },
+    { "asset_id": "asset_001", "action": "chosen", "reason": "Within budget, commercial use allowed, attribution included", "relevance_score": 1 }
   ],
   "receipt": {
     "id": "receipt_001",
@@ -92,7 +92,7 @@ Response 200 (nothing bought — still a success response, the agent refused):
   "status": "refused",
   "reason": "No asset fits the budget and licence rules",
   "decisions": [
-    { "asset_id": "asset_001", "action": "rejected", "reason": "Over budget" }
+    { "asset_id": "asset_001", "action": "rejected", "reason": "Over budget", "relevance_score": 1 }
   ]
 }
 ```
@@ -127,7 +127,7 @@ A refused agent run is **not** an error: it returns HTTP 200 with `"status": "re
 
 - Catalog page: `GET /api/v1/assets`; show title, creator, category, `price_xlm`, and badges from `commercial_use_allowed` and `derivative_use_allowed` ("Sampling allowed").
 - Agent form: task, budget, commercial-use toggle, and a "Sampling/remix" checkbox sending `derivative_use`.
-- Result view: decision list with reasons, chosen asset, amount spent, budget remaining, draft text, and the receipt including `stellar_tx_hash` linked to the Stellar testnet explorer.
+- Result view: a search summary grouping `decisions` — chosen; fits description and budget but not chosen; fits description (`relevance_score` above 0) but over budget; rejected for licence/hash reasons; and a collapsed count for `relevance_score` 0 (doesn't match the description, whatever its price). Join each `asset_id` to the catalog data already fetched from `GET /api/v1/assets` for title, creator, price and preview. Show amount spent, budget remaining, draft text, and the receipt including `stellar_tx_hash` linked to the Stellar testnet explorer. If nothing matches the task, the run returns `status: "refused"` with reason "No asset matches the task description" and buys nothing.
 - Loading, empty and error states for every call, using the shared error shape above.
 
 ## Integration checkpoints

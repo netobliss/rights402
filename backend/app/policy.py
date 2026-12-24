@@ -46,39 +46,41 @@ def evaluate(
     excluded = excluded or {}
     decisions: list[dict] = []
     candidates: list[Asset] = []
+    # Relevance = how many task words match the asset's tags. The frontend
+    # search summary groups by this score: an over-budget asset only counts
+    # as "fits the description but over budget" when its score is above 0.
+    scores = {asset.id: _relevance(asset, task) for asset in ASSETS}
+
+    def decision(asset: Asset, action: str, reason: str) -> dict:
+        return {
+            "asset_id": asset.id,
+            "action": action,
+            "reason": reason,
+            "relevance_score": scores[asset.id],
+        }
 
     for asset in ASSETS:
         if asset.id in excluded:
-            decisions.append(
-                {
-                    "asset_id": asset.id,
-                    "action": "rejected",
-                    "reason": excluded[asset.id],
-                }
-            )
+            decisions.append(decision(asset, "rejected", excluded[asset.id]))
         elif commercial_use and not asset.commercial_use_allowed:
             decisions.append(
-                {
-                    "asset_id": asset.id,
-                    "action": "rejected",
-                    "reason": "Commercial use not allowed",
-                }
+                decision(asset, "rejected", "Commercial use not allowed")
             )
         elif derivative_use and not asset.derivative_use_allowed:
             decisions.append(
-                {
-                    "asset_id": asset.id,
-                    "action": "rejected",
-                    "reason": "Sampling/derivative use not allowed",
-                }
+                decision(asset, "rejected", "Sampling/derivative use not allowed")
             )
         elif asset.price_xlm > budget_xlm:
+            decisions.append(decision(asset, "rejected", "Over budget"))
+        elif scores[asset.id] == 0:
+            # Never spend the budget on an asset that does not match the
+            # task at all; if nothing matches, the run is refused.
             decisions.append(
-                {
-                    "asset_id": asset.id,
-                    "action": "rejected",
-                    "reason": "Over budget",
-                }
+                decision(
+                    asset,
+                    "rejected",
+                    "Doesn't match the task description",
+                )
             )
         else:
             candidates.append(asset)
@@ -87,9 +89,7 @@ def evaluate(
         return {"chosen": None, "decisions": decisions}
 
     # Most relevant first; cheapest wins ties so the agent respects budget.
-    chosen = sorted(
-        candidates, key=lambda a: (-_relevance(a, task), a.price_xlm)
-    )[0]
+    chosen = sorted(candidates, key=lambda a: (-scores[a.id], a.price_xlm))[0]
 
     for asset in candidates:
         if asset.id == chosen.id:
@@ -100,16 +100,14 @@ def evaluate(
                 reason += ", sampling/derivative use allowed"
             if asset.attribution_required:
                 reason += ", attribution included"
-            decisions.append(
-                {"asset_id": asset.id, "action": "chosen", "reason": reason}
-            )
+            decisions.append(decision(asset, "chosen", reason))
         else:
             decisions.append(
-                {
-                    "asset_id": asset.id,
-                    "action": "rejected",
-                    "reason": "Valid licence, but another asset matched the task better",
-                }
+                decision(
+                    asset,
+                    "rejected",
+                    "Valid licence, but another asset matched the task better",
+                )
             )
 
     # Keep decisions in catalog order for a stable, readable demo display.

@@ -279,3 +279,41 @@ def test_cors_origins_include_configured_frontend(monkeypatch):
         "https://rights402-frontend.up.railway.app",
         "https://example.com",
     ]
+
+
+def test_decisions_carry_relevance_score_for_search_summary():
+    response = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Make a post about young Nigerians building in Web3",
+            "budget_xlm": "2.00",
+            "commercial_use": True,
+        },
+    )
+    body = response.json()
+    assert body["status"] == "licensed"
+    decisions = {d["asset_id"]: d for d in body["decisions"]}
+    assert all(isinstance(d["relevance_score"], int) for d in decisions.values())
+    # Chosen asset matched the task; the over-budget Lekki aerial did not,
+    # so the summary must not list it as "fits description but over budget".
+    assert decisions[body["chosen_asset_id"]]["relevance_score"] > 0
+    assert decisions["asset_003"]["reason"] == "Over budget"
+    assert decisions["asset_003"]["relevance_score"] == 0
+
+
+def test_agent_run_refused_when_nothing_matches_task():
+    response = client.post(
+        "/api/v1/agent/run",
+        json={
+            "task": "Underwater basket weaving championship highlights",
+            "budget_xlm": "2.00",
+            "commercial_use": True,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "refused"
+    assert body["reason"] == "No asset matches the task description"
+    assert "receipt" not in body
+    assert all(d["action"] == "rejected" for d in body["decisions"])
+    assert all(d["relevance_score"] == 0 for d in body["decisions"])
