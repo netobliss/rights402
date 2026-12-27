@@ -317,3 +317,11 @@ def test_agent_run_refused_when_nothing_matches_task():
     assert "receipt" not in body
     assert all(d["action"] == "rejected" for d in body["decisions"])
     assert all(d["relevance_score"] == 0 for d in body["decisions"])
+
+
+def test_backup_demo_frontend_is_served_same_origin():
+    for path in ("/", "/demo"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "Rights402" in response.text
+        assert 'get("api") || ""' in response.text

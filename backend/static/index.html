@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rights402 — pay-per-use licensing for AI agents</title>
+<style>
+  :root{--bg:#0b0f14;--card:#141b24;--line:#243040;--ink:#eef3f8;--mut:#9fb0c0;--acc:#7ee2a8;--bad:#ff9c9c;--warn:#ffd479}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:34px;margin:0} h1 span{color:var(--acc)} .tag{color:var(--mut);margin:6px 0 4px}
+  .hook{font-style:italic;color:var(--warn);margin:0 0 22px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+  label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+  input[type=text],input[type=number]{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0e141c;color:var(--ink)}
+  .row{display:flex;gap:16px;flex-wrap:wrap}.row>div{flex:1;min-width:180px}
+  .check{display:flex;align-items:center;gap:8px;margin-top:26px;color:var(--ink);font-size:14px}
+  button{margin-top:16px;background:var(--acc);color:#06220f;border:0;border-radius:9px;padding:12px 20px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .asset{border:1px solid var(--line);border-radius:12px;padding:14px;background:#101722}
+  .asset h3{margin:0 0 4px;font-size:15px}.asset p{margin:2px 0;color:var(--mut);font-size:13px}
+  .price{font-size:18px;font-weight:700;color:var(--ink)!important}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:6px 4px 0 0;color:var(--mut)}
+  .badge.ok{color:var(--acc);border-color:#2c5c40}.badge.no{color:var(--bad);border-color:#5c2c2c}
+  table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+  .chosen{color:var(--acc);font-weight:700}.rejected{color:var(--bad)}
+  .receipt{border:1px dashed #2c5c40;border-radius:12px;padding:14px;background:#0e1a12}
+  .receipt p{margin:4px 0;font-size:14px;word-break:break-all}
+  a{color:var(--acc)} .mut{color:var(--mut);font-size:13px} .err{color:var(--bad)}
+  code{background:#0e141c;padding:1px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Rights<span>402</span></h1>
+  <p class="tag">Pay-per-use content licensing for AI agents, settled on Stellar.</p>
+  <p class="hook">“No clearance by vibes. No payment by promise.”</p>
+  <p class="mut" id="status">Checking backend…</p>
+
+  <section class="panel">
+    <h2>Give the agent a job</h2>
+    <label for="task">Task</label>
+    <input type="text" id="task" value="Make a post about young Nigerians building in Web3, and sample a loop for the soundtrack">
+    <div class="row">
+      <div><label for="budget">Budget (XLM, testnet)</label>
+      <input type="number" id="budget" value="2.00" step="0.01" min="0.01"></div>
+      <div class="check"><input type="checkbox" id="commercial" checked> Commercial use</div>
+      <div class="check"><input type="checkbox" id="derivative" checked> Sampling / derivative use</div>
+    </div>
+    <button id="run">Run agent</button>
+    <p class="mut">The agent checks every licence first, verifies the file hash, pays the creator through x402, and only then uses the work.</p>
+    <div id="result"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Catalog</h2>
+    <div class="grid" id="catalog"><p class="mut">Loading…</p></div>
+  </section>
+</main>
+<script>
+const API = new URLSearchParams(location.search).get("api") || "";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let assetsById = {};
+
+async function loadCatalog(){
+  try{
+    const h = await (await fetch(API + "/health")).json();
+    $("status").textContent = `Backend live · ${h.network} · paying in ${h.asset}`;
+    const data = await (await fetch(API + "/api/v1/assets")).json();
+    assetsById = Object.fromEntries(data.assets.map(a => [a.id, a]));
+    $("catalog").innerHTML = data.assets.map(a => `
+      <article class="asset">
+        ${a.preview_url ? `<img src="${esc(API + a.preview_url)}" alt="" style="width:100%;border-radius:8px;margin-bottom:8px" onerror="this.remove()">` : ""}<h3>${esc(a.title)}</h3>
+        <p>by ${esc(a.creator_name)} · ${esc(a.category)}</p>
+        <p class="price">${esc(a.price_xlm)} XLM</p>
+        <span class="badge ${a.commercial_use_allowed ? "ok" : "no"}">${a.commercial_use_allowed ? "Commercial ✓" : "Personal use only"}</span>
+        <span class="badge ${a.derivative_use_allowed ? "ok" : "no"}">${a.derivative_use_allowed ? "Sampling ✓" : "No sampling"}</span>
+        <p>${esc(a.licence_days)}-day licence${a.attribution_required ? " · attribution required" : ""}</p>
+      </article>`).join("");
+  }catch(e){
+    $("status").innerHTML = `<span class="err">Backend not reachable.</span> Reload in a moment.`;
+    $("catalog").innerHTML = `<p class="mut">Catalog unavailable until the backend is running.</p>`;
+  }
+}
+
+$("run").addEventListener("click", async () => {
+  const btn = $("run"); btn.disabled = true; btn.textContent = "Agent is checking licences and paying…";
+  $("result").innerHTML = `<p class="mut">Settlement on Stellar testnet can take a few seconds.</p>`;
+  try{
+    const res = await fetch(API + "/api/v1/agent/run", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        task: $("task").value,
+        budget_xlm: $("budget").value,
+        commercial_use: $("commercial").checked,
+        derivative_use: $("derivative").checked
+      })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.message || ("HTTP " + res.status));
+    // Search summary (Neto's 24 Dec design): group by relevance_score + reason.
+    const ds = data.decisions || [];
+    const title = d => esc(assetsById[d.asset_id]?.title || d.asset_id);
+    const price = d => assetsById[d.asset_id] ? ` · ${esc(assetsById[d.asset_id].price_xlm)} XLM` : "";
+    const line = d => `<tr><td>${title(d)}${price(d)}</td><td>${esc(d.reason)}</td><td class="mut">match ${esc(d.relevance_score ?? 0)}</td></tr>`;
+    const groups = [
+      ["✅ Chosen", ds.filter(d => d.action === "chosen")],
+      ["Fits the description, within budget", ds.filter(d => d.action !== "chosen" && /another asset matched/.test(d.reason))],
+      ["Fits the description, but over budget", ds.filter(d => d.reason === "Over budget" && (d.relevance_score ?? 0) > 0)],
+      ["Licence rejections", ds.filter(d => /not allowed|hash mismatch/i.test(d.reason) && (d.relevance_score ?? 0) > 0)],
+    ];
+    const shown = new Set(groups.flatMap(([,g]) => g.map(d => d.asset_id)));
+    const rest = ds.filter(d => !shown.has(d.asset_id));
+    let html = `<h3>Search summary</h3>` + groups.filter(([,g]) => g.length)
+      .map(([h,g]) => `<h4>${h}</h4><table>${g.map(line).join("")}</table>`).join("");
+    if(rest.length) html += `<details><summary class="mut">${rest.length} asset(s) didn't match the description</summary><table>${rest.map(line).join("")}</table></details>`;
+    if(data.status === "licensed" && data.receipt){
+      const r = data.receipt;
+      const tx = r.stellar_tx_hash || "";
+      const txHtml = tx.startsWith("mock_tx_")
+        ? `${esc(tx)} <span class="mut">(mock payment mode — rehearsal only)</span>`
+        : `<a href="https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(tx)}" target="_blank" rel="noopener">${esc(tx)}</a>`;
+      html += `<h3>Licence receipt</h3><div class="receipt">
+        <p><strong>${esc(assetsById[r.asset_id]?.title || r.asset_id)}</strong> by ${esc(r.creator_name)}</p>
+        <p>Paid: <strong>${esc(r.price_xlm)} XLM</strong> · permitted use: ${esc(r.permitted_use)}</p>
+        <p>Receipt: ${esc(r.id)} · issued ${esc(r.issued_at)} · expires ${esc(r.expires_at)}</p>
+        <p>File hash: ${esc(r.file_hash)}</p>
+        <p>Stellar tx: ${txHtml}</p>
+        <p>${esc(r.attribution_text)}</p></div>
+        <h3>Agent draft</h3><p>${esc(data.draft_text)}</p>
+        <p class="mut">Spent ${esc(data.amount_spent_xlm)} XLM · ${esc(data.budget_remaining_xlm)} XLM left in budget.</p>`;
+    } else {
+      html += `<p class="err"><strong>Agent refused:</strong> ${esc(data.reason || "No asset fits the budget and licence rules.")} Nothing was paid.</p>`;
+    }
+    $("result").innerHTML = html;
+  }catch(e){
+    $("result").innerHTML = `<p class="err">Run failed: ${esc(e.message)}</p>`;
+  }finally{
+    btn.disabled = false; btn.textContent = "Run agent";
+  }
+});
+
+loadCatalog();
+</script>
+</body>
+</html>

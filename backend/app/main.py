@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -59,6 +59,16 @@ app.add_middleware(
 _ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 if _ASSETS_DIR.is_dir():
     app.mount("/previews", StaticFiles(directory=_ASSETS_DIR), name="previews")
+
+# Backup demo frontend, served same-origin so the public Railway link opens
+# straight into the tested catalog/agent UI without CORS or a second service.
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/demo", include_in_schema=False)
+def demo_frontend() -> FileResponse:
+    return FileResponse(_STATIC_DIR / "index.html", media_type="text/html")
 
 
 class AgentRunRequest(BaseModel):
