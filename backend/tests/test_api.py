@@ -229,6 +229,8 @@ def test_payment_failure_returns_error_and_saves_no_receipt(monkeypatch):
     )
     assert response.status_code == 502
     assert response.json()["error"] == "payment_failed"
+    # Raw exception detail is logged server-side, never returned to clients.
+    assert "settlement timed out" not in response.text
     assert get_store().get(before) is None
 
 
@@ -325,3 +327,72 @@ def test_backup_demo_frontend_is_served_same_origin():
         assert response.status_code == 200
         assert "Rights402" in response.text
         assert 'get("api") || ""' in response.text
+
+
+def test_security_headers_present_on_api_and_demo():
+    for path in ("/health", "/"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        # Plain HTTP locally: no HSTS. Behind Railway's TLS it must appear.
+        assert "strict-transport-security" not in response.headers
+    https = client.get("/health", headers={"x-forwarded-proto": "https"})
+    assert "max-age=31536000" in https.headers["strict-transport-security"]
+
+
+def test_agent_run_input_bounds():
+    too_long = client.post(
+        "/api/v1/agent/run",
+        json={"task": "x" * 501, "budget_xlm": "2.00", "commercial_use": True},
+    )
+    assert too_long.status_code == 422
+    assert set(too_long.json().keys()) == {"error", "message"}
+
+    too_rich = client.post(
+        "/api/v1/agent/run",
+        json={"task": "Lagos skyline post", "budget_xlm": "100.01", "commercial_use": True},
+    )
+    assert too_rich.status_code == 422
+    assert set(too_rich.json().keys()) == {"error", "message"}
+
+
+def test_rate_limiter_sliding_window_unit():
+    from app.main import RateLimiter
+
+    limiter = RateLimiter(limit=2, window_seconds=60)
+    assert limiter.allow("1.2.3.4", now=100.0)[0]
+    assert limiter.allow("1.2.3.4", now=101.0)[0]
+    allowed, retry_after = limiter.allow("1.2.3.4", now=102.0)
+    assert not allowed
+    assert 0 < retry_after <= 60
+    # A different IP has its own bucket; the window slides open again.
+    assert limiter.allow("5.6.7.8", now=102.0)[0]
+    assert limiter.allow("1.2.3.4", now=161.0)[0]
+
+
+def test_agent_run_rate_limited_returns_structured_429(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "_agent_run_limiter", main.RateLimiter(limit=2))
+    payload = {
+        "task": "Find an afrobeat loop to sample for a song",
+        "budget_xlm": "0.05",
+        "commercial_use": True,
+        "derivative_use": True,
+    }
+    assert client.post("/api/v1/agent/run", json=payload).status_code == 200
+    assert client.post("/api/v1/agent/run", json=payload).status_code == 200
+    blocked = client.post("/api/v1/agent/run", json=payload)
+    assert blocked.status_code == 429
+    assert blocked.json() == {
+        "error": "rate_limited",
+        "message": "Too many agent runs; please wait and retry",
+    }
+    assert int(blocked.headers["retry-after"]) >= 1
+    # Security headers ride along even on the 429.
+    assert blocked.headers["x-content-type-options"] == "nosniff"
+    # Read-only endpoints are not rate limited.
+    assert client.get("/health").status_code == 200

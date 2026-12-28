@@ -1,7 +1,8 @@
-fastapi>=0.115
-uvicorn[standard]>=0.32
-pydantic>=2.9
-stellar-sdk>=11.0
+# Pinned to the exact versions the demo is tested/deployed with, so a
+# Railway rebuild during judging cannot silently float to a new release.
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+stellar-sdk==17.0.2
 x402-stellar[server]==0.1.0
-httpx>=0.27
-pytest>=8.3
+httpx==0.29.0
