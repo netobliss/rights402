@@ -17,13 +17,13 @@ non-sampleable asset is rejected with a stated reason, never silently used.
 1. **Sampling** — ask for a music loop you may sample commercially. The agent
    refuses cheaper loops that don't allow sampling and a premium loop over
    budget, then licenses Lulu's "Monica Money Groove" loop for 0.80 XLM.
-   Hosted proof (28 Dec 2026, receipt_001):
-   tx `9af094fbc3b912d8a2454cabbd1df0f58e1622891c4e1e9b5c6450db82ed1398`
+   Hosted proof (30 Dec 2026, receipt_001):
+   tx `07d6905ab06251c0b19dce055e89e682f72e81b2764782fb111b35cddd999062`
 2. **Commercial use** — ask for a photo for a brand campaign. The agent
    licenses "Lagos shopfront at golden hour" for 0.70 XLM (commercial
    allowed, sampling not allowed).
-   Hosted proof (28 Dec 2026, receipt_002):
-   tx `97c16b9529e5c4bab730b2dcf3c6a24baecbfedd11747fad6df0205619164d2e`
+   Hosted proof (30 Dec 2026, receipt_002):
+   tx `9b4358192099275af817b0bf939643a853cc571aaa937b8756365dfaacb31691`
 3. **Refusal** — run either task with a 0.05 XLM budget: nothing is licensed,
    and the result states why each candidate was refused.
 
